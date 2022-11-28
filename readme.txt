@@ -2,8 +2,8 @@
 Contributors: Atrax, SergeyBiryukov, karevn, webvitaly
 Tags: cyrillic, latin, l10n, russian, rustolat, slugs, translations, transliteration, media, georgian, european, diacritics, ukrainian
 Requires at least: 2.3
-Tested up to: 3.6
-Stable tag: 3.4
+Tested up to: 6.1
+Stable tag: 3.5
 
 Converts Cyrillic, European and Georgian characters in post, page and term slugs to Latin characters.
 
@@ -25,7 +25,7 @@ Based on the original Rus-To-Lat plugin by Anton Skorobogatov.
 
 == Installation ==
 
-1. Upload `cyr2lat` folder to the `/wp-content/plugins/` directory.
+1. Upload `cyr3lat` folder to the `/wp-content/plugins/` directory.
 2. Activate the plugin through the 'Plugins' menu in WordPress.
 3. Make sure your system has iconv set up right, or iconv is not installed at all. If you have any problems (trimmed slugs, strange characters, question marks) - please ask for support. 
 == Frequently Asked Questions ==
@@ -43,6 +43,9 @@ add_filter('ctl_table', 'my_cyr_to_lat_table');
 `
 
 == Changelog ==
+
+= 3.5 =
+* Removed quotes from table which added extra dashes
 
 = 3.4 =
 * Fixes for Ukrainian characters
