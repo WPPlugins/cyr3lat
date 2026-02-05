@@ -1,17 +1,20 @@
 <?php
 /**
- * Plugin Name: Cyr to Lat Enhanced
- * Plugin URI:  https://wordpress.org/plugins/cyr3lat/
- * Description: Converts Cyrillic, European and Georgian characters in post, term slugs and media file names to Latin characters. Useful for creating human-readable URLs.
- * Version:     3.7.1
- * Author:      Ivijan Stefan Stipic
- * Author URI:  https://www.linkedin.com/in/ivijanstefanstipic/
- * License:     GPLv2 or later
- * License URI: https://www.gnu.org/licenses/gpl-2.0.html
- * Text Domain: cyr-to-lat-enhanced
+ * Plugin Name:       Cyr to Lat Enhanced
+ * Plugin URI:        https://wordpress.org/plugins/cyr3lat/
+ * Description:       Converts Cyrillic, European and Georgian characters in post and term slugs, and media file names to Latin characters. Useful for creating human-readable URLs.
+ * Version:           3.7.2
+ * Requires at least: 5.0
+ * Requires PHP:      7.4
+ * Author:            Ivijan Stefan Stipic
+ * Author URI:        https://www.linkedin.com/in/ivijanstefanstipic/
+ * License:           GPLv2 or later
+ * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
+ * Text Domain:       cyr-to-lat-enhanced
+ * Domain Path:       /languages
  *
  * Credits:
- * - Based on cyr3lat/cyr2lat lineage (karevn, Sergey Biryukov, Atrax, webvitaly and others).
+ * - Based on cyr3lat / cyr2lat lineage (karevn, Sergey Biryukov, Atrax, webvitaly and others).
  * - Original Rus-To-Lat concept by Anton Skorobogatov.
  */
 
@@ -88,7 +91,12 @@ final class CTL_Enhanced {
      * Deactivation: unschedule cron hook.
      */
     public static function on_deactivation(): void {
-        $timestamp = wp_next_scheduled( self::CRON_HOOK );
+        if( function_exists( 'wp_clear_scheduled_hook' ) ) {
+			wp_clear_scheduled_hook( self::CRON_HOOK );
+			return;
+		}
+		
+		$timestamp = wp_next_scheduled( self::CRON_HOOK );
         if ( $timestamp ) {
             wp_unschedule_event( $timestamp, self::CRON_HOOK );
         }
@@ -117,12 +125,18 @@ final class CTL_Enhanced {
         $transliterated = self::normalize_slug_string( $transliterated );
 
         /**
-         * Allow custom table or post-processing by other plugins/themes.
-         *
-         * @param string $transliterated Resulting string after transliteration.
-         * @param string $source         Original source string.
-         * @param string $context        Sanitization context.
-         */
+		 * Filter the sanitized and transliterated post or term slug.
+		 *
+		 * Runs after transliteration and normalization, before WordPress
+		 * performs final processing.
+		 *
+		 * @since 3.7.0
+		 *
+		 * @param string $transliterated Resulting slug after transliteration.
+		 * @param string $source         Original, unprocessed string.
+		 * @param string $context        Sanitization context provided by WordPress.
+		 * @return string Filtered slug value.
+		 */
         return (string) apply_filters( 'ctl_enhanced_sanitized_title', $transliterated, $source, $context );
     }
 
@@ -146,11 +160,17 @@ final class CTL_Enhanced {
         $transliterated = self::normalize_filename_string( $transliterated );
 
         /**
-         * Allow post-processing for filenames.
-         *
-         * @param string $transliterated Resulting filename after transliteration.
-         * @param string $source         Original source filename.
-         */
+		 * Filter the sanitized and transliterated file name.
+		 *
+		 * Runs after transliteration and filename normalization,
+		 * before WordPress finalizes the file name.
+		 *
+		 * @since 3.7.0
+		 *
+		 * @param string $transliterated Resulting filename after transliteration.
+		 * @param string $source         Original, unprocessed filename.
+		 * @return string Filtered filename value.
+		 */
         return (string) apply_filters( 'ctl_enhanced_sanitized_file_name', $transliterated, $source );
     }
 
@@ -169,7 +189,17 @@ final class CTL_Enhanced {
 
         $table = self::$table_cache[ $locale ];
 
-        // Allow overriding mapping table.
+        /**
+		 * Filter the transliteration table.
+		 *
+		 * Allows themes and plugins to modify or extend the character
+		 * mapping used for transliteration before it is applied.
+		 *
+		 * @since 3.7.0
+		 *
+		 * @param array<string, string> $table Associative array of character mappings.
+		 * @return array<string, string> Modified transliteration table.
+		 */
         $table = (array) apply_filters( 'ctl_table', $table );
 
         $value = strtr( $value, $table );
@@ -324,19 +354,21 @@ final class CTL_Enhanced {
      * @return bool True if any work was done.
      */
     private static function convert_posts_batch( array &$progress ): bool {
+	
+		$batch_size = self::get_batch_size( 'convert_posts_batch' );
         $offset = isset( $progress['posts_offset'] ) ? (int) $progress['posts_offset'] : 0;
 
         $args = [
             'post_type'      => 'any',
             'post_status'    => [ 'publish', 'future', 'private' ],
             'fields'         => 'ids',
-            'posts_per_page' => self::BATCH_SIZE,
+            'posts_per_page' => $batch_size,
             'offset'         => $offset,
             'orderby'        => 'ID',
             'order'          => 'ASC',
             'no_found_rows'  => true,
         ];
-
+		
         $query = new WP_Query( $args );
 
         if ( empty( $query->posts ) ) {
@@ -373,7 +405,7 @@ final class CTL_Enhanced {
             $did_work               = true;
         }
 
-        $progress['posts_offset'] = $offset + self::BATCH_SIZE;
+        $progress['posts_offset'] = $offset + $batch_size;
 
         return $did_work;
     }
@@ -385,21 +417,28 @@ final class CTL_Enhanced {
      * @return bool True if any work was done.
      */
     private static function convert_terms_batch( array &$progress ): bool {
+	
+		$batch_size = self::get_batch_size( 'convert_terms_batch' );
         $offset = isset( $progress['terms_offset'] ) ? (int) $progress['terms_offset'] : 0;
 
         $terms = get_terms(
             [
                 'hide_empty' => false,
                 'fields'     => 'all',
-                'number'     => self::BATCH_SIZE,
+                'number'     => $batch_size,
                 'offset'     => $offset,
                 'orderby'    => 'term_id',
                 'order'      => 'ASC',
             ]
         );
+		
+		// Temporary failure: do not mark as finished. Next cron run will retry.
+		if ( is_wp_error( $terms ) ) {
+			return false;
+		}
 
-        if ( is_wp_error( $terms ) || empty( $terms ) ) {
-            // If posts are also done and terms return empty, we are finished.
+		// If terms return empty, we are finished.
+        if ( empty( $terms ) ) {
             $progress['finished'] = 1;
             return false;
         }
@@ -433,10 +472,41 @@ final class CTL_Enhanced {
             }
         }
 
-        $progress['terms_offset'] = $offset + self::BATCH_SIZE;
+        $progress['terms_offset'] = $offset + $batch_size;
 
         return $did_work;
     }
+	
+	/**
+	 * Get batch size for background processing.
+	 *
+	 * @param string $context
+	 * @return int
+	 */
+	private static function get_batch_size( string $context = '' ): int {
+		/**
+		 * Filter the batch size used for background slug conversion.
+		 *
+		 * Allows developers to adjust how many posts or terms are processed
+		 * per cron execution, which can be useful for low-memory or
+		 * shared hosting environments.
+		 *
+		 * @since 3.7.2
+		 *
+		 * @param int    $size    Default batch size.
+		 * @param string $context Execution context (e.g. 'convert_posts_batch', 'convert_terms_batch').
+		 * @return int Adjusted batch size.
+		 */
+		$size = (int) apply_filters( 'ctl_enhanced_batch_size', self::BATCH_SIZE, $context );
+
+		if ( $size < 1 ) {
+			$size = self::BATCH_SIZE;
+		} elseif ( $size > 2000 ) {
+			$size = 2000;
+		}
+
+		return $size;
+	}
 }
 
 CTL_Enhanced::init();

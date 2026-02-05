@@ -3,7 +3,7 @@ Contributors: ivijanstefan, creativform, Atrax, SergeyBiryukov, karevn, webvital
 Tags: cyrillic, transliteration, russian, ukrainian, slugs
 Requires at least: 2.3
 Tested up to: 6.9
-Stable tag: 3.7.1
+Stable tag: 3.7.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -11,25 +11,31 @@ Converts Cyrillic, European and Georgian characters in post, page and term slugs
 
 == Description ==
 
-Cyr to Lat enhanced converts Cyrillic, European and Georgian characters in post, page and term slugs to Latin characters. It is useful for creating human-readable URLs and consistent slugs across multilingual sites.
+Cyr to Lat Enhanced converts Cyrillic, European and Georgian characters in post slugs, term slugs and media file names into Latin characters. It helps ensure clean, readable and consistent URLs on WordPress sites that use non-Latin scripts.
 
-This plugin is a fork of the original [cyr2lat](http://wordpress.org/plugins/cyr2lat/) plugin and continues the "cyr3lat" lineage.
+The plugin integrates directly with WordPress sanitization and performs transliteration at the moment slugs and filenames are generated. It does not modify post content, titles or any front-end text. Its scope is strictly limited to slugs and media file names.
 
-= Features =
-* Automatically converts existing post, page and term slugs on activation
-* Preserves existing post and page permalinks integrity via WordPress old slug handling
-* Performs transliteration of attachment file names
-* Includes Russian, Belarusian, Ukrainian, Bulgarian and Macedonian characters
-* Includes Georgian transliteration table
-* Transliteration table can be customized via filter without editing the plugin itself
+On activation, existing post and term slugs are converted in the background using safe, batch-based processing. WordPress core APIs are used to preserve permalink integrity and existing redirects.
 
-Based on the original Rus-To-Lat plugin by Anton Skorobogatov.
+Transliteration is based on an ISO 9-style mapping table with support for Russian, Belarusian, Ukrainian, Bulgarian, Macedonian and Georgian characters. Locale-specific adjustments are applied automatically, and the transliteration table can be customized via a public filter.
 
-= Notice =
+Cyr to Lat Enhanced is intentionally lightweight and focused. It provides no admin interface, no settings pages and no bidirectional conversion. The plugin does not collect data, track users or perform any actions outside its defined purpose.
 
-If you need a more advanced transliteration setup with extended language support, bidirectional conversion, content-level processing and additional controls, you may also want to take a look at the [Transliterator plugin](https://wordpress.org/plugins/serbian-transliteration/).
+The plugin continues the cyr2lat / cyr3lat lineage, including compatibility with the original [cyr2lat](https://wordpress.org/plugins/cyr2lat/) plugin by Sergey Biryukov.
 
-It is intended for more complex use cases and provides broader functionality beyond slug and filename transliteration.
+= Advanced Transliteration =
+
+For more advanced transliteration needs, including extended language support, bidirectional conversion, content-level processing and additional controls, consider the [Transliterator plugin](https://wordpress.org/plugins/serbian-transliteration/).
+
+Transliterator is designed for complex multilingual setups and offers significantly broader functionality beyond slug and filename transliteration.
+
+Sponsored by: [INFINITUM FORM](https://infinitumform.com/)
+
+= Adoption Notice =
+
+This plugin represents the continued development of the original "Cyr to Lat enhanced" created by Sergey Biryukov (@sergeybiryukov).
+
+The project has been revived with the intention of ensuring long-term stability, modern compatibility, and responsible maintenance while preserving the core functionality that made the original plugin widely used.
 
 == Installation ==
 
@@ -40,6 +46,8 @@ It is intended for more complex use cases and provides broader functionality bey
 == Frequently Asked Questions ==
 
 = How can I define my own substitutions? =
+
+You can modify or extend the transliteration table by using the `ctl_table` filter.
 
 Add this code to your theme's `functions.php` file:
 
@@ -52,7 +60,59 @@ function my_cyr_to_lat_table( $ctl_table ) {
 add_filter( 'ctl_table', 'my_cyr_to_lat_table' );
 `
 
+= How can I adjust the background batch size? =
+
+By default, the plugin processes slugs in batches to avoid timeouts.  
+On slower or low-memory servers, you may want to reduce the batch size.
+
+Add this code to your theme's `functions.php` file:
+
+`
+function my_ctl_batch_size( $size, $context ) {
+    // Apply the same batch size for posts and terms.
+    return 100;
+}
+add_filter( 'ctl_enhanced_batch_size', 'my_ctl_batch_size', 10, 2 );
+`
+
+= Can I modify the generated slugs after transliteration? =
+
+Yes. You can adjust the final slug value after transliteration and normalization
+by using the `ctl_enhanced_sanitized_title` filter.
+
+Add this code to your theme's `functions.php` file:
+
+`
+function my_ctl_modify_slug( $slug, $source, $context ) {
+    // Example: append a suffix to all generated slugs.
+    return $slug . '-custom';
+}
+add_filter( 'ctl_enhanced_sanitized_title', 'my_ctl_modify_slug', 10, 3 );
+`
+
+= Can I modify media file names after transliteration? =
+
+Yes. You can adjust media file names after transliteration and normalization
+by using the `ctl_enhanced_sanitized_file_name` filter.
+
+Add this code to your theme's `functions.php` file:
+
+`
+function my_ctl_modify_filename( $filename, $source ) {
+    // Example: prepend a prefix to all media file names.
+    return 'media-' . $filename;
+}
+add_filter( 'ctl_enhanced_sanitized_file_name', 'my_ctl_modify_filename', 10, 2 );
+`
+
 == Changelog ==
+
+= 3.7.2 =
+* Added filter support for adjusting background batch size during slug conversion.
+* Improved safety and flexibility of background processing for large sites.
+* Refined cron cleanup on plugin deactivation.
+* Minor internal code cleanup and consistency improvements.
+* No changes to front-end behavior or existing URLs.
 
 = 3.7.1 =
 * Adopted plugin maintenance and modernized codebase for current WordPress standards
@@ -117,23 +177,18 @@ add_filter( 'ctl_table', 'my_cyr_to_lat_table' );
 
 == Adoption Notice ==
 
-This plugin represents the continued maintenance of the original "Cyr to Lat enhanced" project originally maintained under the cyr3lat lineage.
+This plugin represents the continued maintenance of the original "Cyr to Lat Enhanced" project, originally developed within the cyr3lat lineage.
 
-The project is being actively maintained to ensure long-term stability, modern compatibility, and responsible maintenance, while preserving the core functionality that made the plugin widely used.
+The project is actively maintained to ensure long-term stability, modern WordPress compatibility and responsible upkeep, while preserving the core functionality that made the plugin widely adopted.
 
 No user data is collected, no tracking is performed, and the plugin remains focused on its original purpose: slug and filename transliteration.
 
 == Credits ==
 
-Original upstream concept: Rus-To-Lat by Anton Skorobogatov
-cyr2lat/cyr3lat lineage contributors: karevn, Atrax, SergeyBiryukov, webvitaly
+Original upstream concept: Rus-To-Lat by Anton Skorobogatov  
+cyr2lat / cyr3lat lineage contributors: karevn, Atrax, SergeyBiryukov, webvitaly
 
-Current maintainer and contributor:
-Ivijan Stefan Stipic (INFINITUM FORM)
-
-Additional contributor profiles:
-- ivijanstefan
-- creativform
+Maintainer and current developer: Ivijan Stefan Stipic (INFINITUM FORM)
 
 == Legal Notice ==
 
